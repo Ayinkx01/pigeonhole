@@ -8,6 +8,7 @@ import {
   nativeToScVal,
   rpc,
   scValToNative,
+  type Transaction,
   type xdr,
 } from '@stellar/stellar-sdk';
 import { NETWORK, RPC_URL } from './config.ts';
@@ -18,8 +19,9 @@ const MAX_INCLUSION_FEE = '100000';
 const POLL_INTERVAL_MS = 1_000;
 const POLL_ATTEMPTS = 90;
 
-/** The names of the contract's error codes, in order from 1. */
+/** Messages for error codes, in order from 1. */
 const CONTRACT_ERRORS = [
+  // Ours, from contract/src/lib.rs.
   'That invoice does not exist.',
   'The amount must be more than zero.',
   'The reference must be 1 to 64 bytes long.',
@@ -29,6 +31,8 @@ const CONTRACT_ERRORS = [
   'That is more than the contract holds outside of invoices.',
   'That is more than the credited funds available.',
   'That is more than the invoice received.',
+  // The token contract's code 10. Ours stop at 9, so the two cannot be confused.
+  'This account does not have enough for that payment.',
 ];
 
 export const arg = {
@@ -90,25 +94,32 @@ export function submit(signer: Keypair, operation: xdr.Operation): Promise<TxRes
 }
 
 async function submitNow(signer: Keypair, operation: xdr.Operation): Promise<TxResult> {
-  const source = await withRetry(() => server.getAccount(signer.publicKey()));
+  const tx = await prepare(signer.publicKey(), operation);
+  tx.sign(signer);
+  return send(tx);
+}
+
+/** Builds a transaction and simulates it, so problems show up before signing. */
+export async function prepare(account: string, operation: xdr.Operation, validForSeconds = 60): Promise<Transaction> {
+  const source = await withRetry(() => server.getAccount(account));
   const draft = new TransactionBuilder(source, { fee: MAX_INCLUSION_FEE, networkPassphrase: NETWORK })
     .addOperation(operation)
-    .setTimeout(60)
+    .setTimeout(validForSeconds)
     .build();
-
-  let tx;
   try {
-    tx = await withRetry(() => server.prepareTransaction(draft));
+    return await withRetry(() => server.prepareTransaction(draft));
   } catch (error) {
     throw explain(error);
   }
-  tx.sign(signer);
+}
 
-  const send = () => withRetry(() => server.sendTransaction(tx));
-  let sent = await send();
-  for (let attempt = 0; sent.status === 'TRY_AGAIN_LATER' && attempt < 5; attempt++) {
+/** Sends a signed transaction and waits until it is final. */
+export async function send(tx: Transaction): Promise<TxResult> {
+  const attempt = () => withRetry(() => server.sendTransaction(tx));
+  let sent = await attempt();
+  for (let retries = 0; sent.status === 'TRY_AGAIN_LATER' && retries < 5; retries++) {
     await sleep(2_000);
-    sent = await send();
+    sent = await attempt();
   }
   if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
     throw new Error(`The network rejected transaction ${sent.hash} (${sent.status}).`);

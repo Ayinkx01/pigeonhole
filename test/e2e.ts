@@ -4,9 +4,10 @@
  * since both would submit with the same operator account.
  */
 import assert from 'node:assert/strict';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, Transaction } from '@stellar/stellar-sdk';
 import { arg, depositAddress, invoke, view } from '../src/chain.ts';
 import { FILES, requireData, type Deployment, type ServerKeys } from '../src/config.ts';
+import { WalletPayments, paymentOperation } from '../src/payments.ts';
 import { invoiceStatus } from '../src/ledger.ts';
 import { Watcher } from '../src/watcher.ts';
 
@@ -96,6 +97,20 @@ const returned = await invoke(owner, contractId, 'return_transfer', arg.address(
 step('sent back by the owner', returned.hash);
 await until('return recorded', () => isStray() === undefined);
 assert.equal(await unallocated(), before);
+
+// The wallet flow, with the customer's key standing in for the wallet.
+const wallets = new WalletPayments();
+const byWallet = await createInvoice('E2E-WALLET', 6n * XLM);
+const viaWallet = (amount: bigint) =>
+  wallets.prepare(customer.publicKey(), paymentOperation(deployment, 'address', customer.publicKey(), byWallet, amount));
+const unsigned = await viaWallet(6n * XLM);
+await assert.rejects(wallets.submit(unsigned.xdr), /did not sign/);
+const approved = new Transaction(unsigned.xdr, unsigned.networkPassphrase);
+approved.sign(customer);
+await assert.rejects(new WalletPayments().submit(approved.toXDR()), /expired or was changed/);
+const paid = await wallets.submit(approved.toXDR());
+step('payment prepared here and signed by a wallet', paid.hash);
+await until('wallet payment credited', () => status(byWallet) === 'paid');
 
 const onChain = await view<{ paid: bigint; refunded: bigint }>(contractId, 'invoice', arg.u64(byAddress));
 const local = ledger.invoices.get(byAddress)!;

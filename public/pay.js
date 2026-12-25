@@ -1,7 +1,9 @@
 import { $, STATUS, api, busy, el, poll, refundNote, short, toast, txLink } from './shared.js';
+import { connect, hasWallet, payWithWallet } from './wallet.js';
 
 const id = location.pathname.split('/').pop();
 let drawnOnce = false;
+let account = null;
 
 function row(transfer, symbol) {
   return el('li', {},
@@ -30,6 +32,7 @@ async function refresh() {
   $('#address').textContent = invoice.depositAddress;
   $('#qr').src = `/qr/${id}.svg`;
   $('#demo').elements.amount.value = invoice.amount;
+  $('#wallet').elements.amount.value = invoice.amount;
 }
 
 $('#copy').onclick = async () => {
@@ -41,6 +44,35 @@ $('#cancel').onclick = (event) => busy(event.target, 'Cancelling…', async () =
   await api(`/api/invoices/${id}/cancel`, {});
   toast('Invoice cancelled.');
 });
+
+$('#connect').onclick = (event) => busy(event.target, 'Connecting…', async () => {
+  if (!(await hasWallet())) {
+    $('#wallet-note').replaceChildren('No wallet found. Install ',
+      el('a', { href: 'https://varialwallet.com', target: '_blank', rel: 'noopener', textContent: 'Varial' }),
+      ' in this browser, switch it to Test Net, then reload this page.');
+    return;
+  }
+  account = await connect();
+  $('#wallet-note').replaceChildren('Connected as ', el('code', { textContent: short(account), title: account }));
+  $('#connect').hidden = true;
+  $('#wallet-pay').hidden = false;
+});
+
+$('#wallet').onsubmit = (event) => {
+  event.preventDefault();
+  if (!account) return;
+  const button = event.submitter;
+  busy(button, 'Preparing…', async () => {
+    const txHash = await payWithWallet({
+      from: account,
+      invoiceId: id,
+      amount: event.target.elements.amount.value,
+      how: button.value,
+      onStep: (text) => (button.textContent = text),
+    });
+    toast(`Payment ${txHash.slice(0, 8)}… is on the ledger.`);
+  });
+};
 
 $('#demo').onsubmit = (event) => {
   event.preventDefault();

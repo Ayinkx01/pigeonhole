@@ -21,8 +21,21 @@
       <p class="hint">This address belongs to this invoice only, so no memo is needed.</p>
     </div>
   </section>
+  <form id="wallet" class="panel">
+    <h2>Pay with your wallet</h2>
+    <p class="hint" id="wallet-note">Works with the Varial (formerly Freighter) browser extension, set to Test Net.</p>
+    <button id="connect" type="button">Connect wallet</button>
+    <div id="wallet-pay" hidden>
+      <label>Amount <input name="amount" required inputmode="decimal" autocomplete="off"></label>
+      <div class="actions">
+        <button value="address">Send to the address</button>
+        <button value="contract" class="quiet">Pay through the contract</button>
+      </div>
+      <p class="hint">Use "Pay through the contract" if your wallet cannot send to W addresses.</p>
+    </div>
+  </form>
   <form id="demo" class="panel">
-    <h2>Pay as the demo customer</h2>
+    <h2>No wallet? Pay as the demo customer</h2>
     <p class="hint">Uses a separate testnet account that this app created for you.</p>
     <label>Amount <input name="amount" required inputmode="decimal" autocomplete="off"></label>
     <div class="actions">
@@ -30,7 +43,6 @@
       <button value="contract" class="quiet">Pay through the contract</button>
       <button value="no-id" class="quiet">Forget the ID</button>
     </div>
-    <p class="hint">"Pay through the contract" is for wallets that cannot send to W addresses yet.</p>
   </form>
   <section>
     <h2>Payments</h2>
@@ -40,6 +52,7 @@
   <button id="cancel" type="button" class="quiet" hidden>Cancel invoice</button>
 </main>
 <div id="toast" role="status" hidden></div>
+<script src="/wallet-library.js"></script>
 <script type="module" src="/pay.js"></script>
 </body>
 </html>

@@ -32,6 +32,7 @@ button:hover { background: var(--hole); }
 button.quiet { background: transparent; color: var(--wood); }
 button.quiet:hover { background: #dce6e2; }
 button:disabled { opacity: .6; cursor: progress; }
+#wallet-pay { margin-top: 14px; }
 #create button { width: 100%; margin-top: 14px; }
 
 /* The desk: one opening per invoice, which fills as money arrives. */

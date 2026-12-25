@@ -14,7 +14,7 @@ Today they usually share one address and ask each payer to add a memo. When the 
 
 ## How to run
 
-You need Node.js 22.18 or later. You do not need Rust, a wallet, or any environment variables.
+You need Node.js 22.18 or later. You do not need Rust or any environment variables. A wallet is optional.
 
 ```
 npm install
@@ -27,8 +27,9 @@ Then try this:
 
 1. Create an invoice and open it.
 2. Click **Send to the address**. This is a plain token transfer from a separate demo account. The invoice turns to Paid when the settlement lands, typically within a few ledgers.
-3. Click **Forget the ID** to send money with no invoice ID. It appears on the dashboard under "Needs a decision", where you can assign it.
-4. Move money as the owner, from a second terminal:
+3. To pay from your own wallet, install the [Varial](https://varialwallet.com) (formerly Freighter) browser extension, switch it to Test Net, and click **Connect wallet**. Your key stays in the wallet, which signs a payment that the app has prepared.
+4. Click **Forget the ID** to send money with no invoice ID. It appears on the dashboard under "Needs a decision", where you can assign it.
+5. Move money as the owner, from a second terminal:
 
 ```
 npm run owner -- balance
@@ -101,6 +102,7 @@ These transactions come from one run of `npm run test:e2e`:
 | `contract/pigeonhole.wasm` | The compiled contract that `npm start` deploys |
 | `src/events.ts`, `src/ledger.ts` | Turn ledger events into invoice state. No network access, so easy to test |
 | `src/watcher.ts` | Follows events and settles payments |
+| `src/payments.ts`, `public/wallet.js` | Payments from the payer's own wallet |
 | `src/server.ts`, `public/` | Local API and web pages |
 | `src/owner.ts` | Owner commands |
 
@@ -111,7 +113,7 @@ Optional settings: `PORT`, `RPC_URL`, `DATA_DIR`, and `STELLAR_CLI` (the path to
 ## Limits
 
 - **Testnet only, and not audited.** Setup uses Friendbot and keeps test keys in `.data/`.
-- **Wallet support is early.** `W...` addresses are new, and we have not tested sending to them from any wallet app. The demo customer uses the JavaScript SDK. `pay()` is the fallback.
+- **Wallet support is early.** `W...` addresses are new. Freighter has supported them [since version 5.52.0](https://github.com/stellar/freighter/releases/tag/5.52.0). Other wallets may not yet, and `pay()` is the fallback. We have tested our wallet flow on testnet with a test key standing in for the wallet, but not yet with a real wallet extension.
 - **The app is for local use.** It has no login and only accepts connections from your own computer.
 - **The app handles one token,** testnet XLM. The contract keeps separate accounts for any number of tokens.
 - **Keep the watcher running.** RPC nodes keep about a week of events. If the watcher is off for longer than that, it can miss transfers. The money stays safe in the contract as unallocated funds.

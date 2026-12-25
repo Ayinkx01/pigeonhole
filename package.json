@@ -24,6 +24,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@stellar/freighter-api": "6.0.2",
     "@stellar/stellar-sdk": "17.4.0",
     "qrcode": "1.5.4"
   }

@@ -43,6 +43,7 @@ describe('deposit address', () => {
 describe('contract errors', () => {
   it('become readable, and unknown ones keep their text', () => {
     assert.match(explain(new Error('HostError: Error(Contract, #6)')).message, /already been credited/);
+    assert.match(explain(new Error('HostError: Error(Contract, #10)')).message, /not have enough/);
     assert.equal(explain(new Error('socket closed')).message, 'socket closed');
   });
 });

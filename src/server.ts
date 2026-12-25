@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { Keypair } from '@stellar/stellar-sdk';
 import QRCode from 'qrcode';
-import { arg, depositAddress, invoke, view } from './chain.ts';
+import { arg, depositAddress, invoke, submit, view } from './chain.ts';
 import { FILES, PORT, ROOT, requireData, type Deployment, type ServerKeys } from './config.ts';
 import { invoiceStatus, netPaid, type Invoice, type Transfer } from './ledger.ts';
 import { formatAmount, parseAmount } from './money.ts';
+import { WalletPayments, isPayMethod, paymentOperation } from './payments.ts';
 import { Watcher } from './watcher.ts';
 
 const deployment = requireData<Deployment>(FILES.deployment);
@@ -15,6 +16,7 @@ const operator = Keypair.fromSecret(keys.operator);
 const customer = Keypair.fromSecret(keys.customer);
 const watcher = new Watcher(deployment, operator);
 const { ledger } = watcher;
+const wallets = new WalletPayments();
 
 class HttpError extends Error {
   readonly status: number;
@@ -71,6 +73,13 @@ function amountField(body: Record<string, unknown>): bigint {
   }
 }
 
+function paymentFrom(from: string, body: Record<string, unknown>) {
+  const invoice = findInvoice(textField(body, 'invoiceId'));
+  const how = textField(body, 'how');
+  if (!isPayMethod(how)) throw new HttpError(400, 'Unknown way to pay.');
+  return paymentOperation(deployment, how, from, invoice.id, amountField(body));
+}
+
 type Handler = (params: string[], body: Record<string, unknown>) => Promise<unknown>;
 
 const routes: [method: string, path: RegExp, handler: Handler][] = [
@@ -122,27 +131,34 @@ const routes: [method: string, path: RegExp, handler: Handler][] = [
     return {};
   }],
 
-  // The demo customer. It uses the public token contract like any wallet would.
+  // Two steps around the payer's own wallet, which signs in between.
+  ['POST', /^\/api\/wallet\/prepare$/, async (_, body) => {
+    const from = textField(body, 'from');
+    try {
+      return await wallets.prepare(from, paymentFrom(from, body));
+    } catch (error) {
+      const { message } = error as Error;
+      throw new HttpError(400, /account not found/i.test(message)
+        ? 'This account does not exist on testnet yet. Fund it with test XLM first.'
+        : message);
+    }
+  }],
+  ['POST', /^\/api\/wallet\/submit$/, async (_, body) => {
+    const { hash } = await wallets.submit(textField(body, 'xdr'));
+    return { txHash: hash };
+  }],
+
+  // The demo customer. It pays the same way, with a key this server holds.
   ['POST', /^\/api\/demo\/pay$/, async (_, body) => {
-    const invoice = findInvoice(textField(body, 'invoiceId'));
-    const amount = arg.i128(amountField(body));
-    const from = arg.address(customer.publicKey());
-    const { contractId, token } = deployment;
-    const transferTo = (to: string) => invoke(customer, token, 'transfer', from, arg.address(to), amount);
-    const how = textField(body, 'how');
-    const methods: Record<string, () => ReturnType<typeof invoke>> = {
-      address: () => transferTo(depositAddress(contractId, invoice.id)),
-      'no-id': () => transferTo(contractId),
-      contract: () => invoke(customer, contractId, 'pay', from, arg.u64(invoice.id), amount),
-    };
-    const pay = Object.hasOwn(methods, how) ? methods[how] : undefined;
-    if (!pay) throw new HttpError(400, 'Unknown way to pay.');
-    return { txHash: (await pay()).hash };
+    const { hash } = await submit(customer, paymentFrom(customer.publicKey(), body));
+    return { txHash: hash };
   }],
 ];
 
 const PAGES: Record<string, string> = { '/': 'index.html' };
-const ASSETS = new Set(['app.js', 'pay.js', 'shared.js', 'style.css']);
+const ASSETS = new Set(['app.js', 'pay.js', 'shared.js', 'style.css', 'wallet.js']);
+/** The wallet's own library, served from the installed package. */
+const WALLET_LIBRARY = join(ROOT, 'node_modules', '@stellar', 'freighter-api', 'build', 'index.min.js');
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -156,7 +172,7 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   let text = '';
   for await (const chunk of request) {
     text += chunk;
-    if (text.length > 10_000) throw new HttpError(413, 'That request is too large.');
+    if (text.length > 50_000) throw new HttpError(413, 'That request is too large.');
   }
   try {
     const body = JSON.parse(text);
@@ -189,6 +205,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   if (qr) {
     const address = depositAddress(deployment.contractId, findInvoice(qr[1]).id);
     send('image/svg+xml', await QRCode.toString(address, { type: 'svg', margin: 1 }));
+    return;
+  }
+  if (pathname === '/wallet-library.js') {
+    send(TYPES['.js']!, await readFile(WALLET_LIBRARY));
     return;
   }
   const file = PAGES[pathname] ?? (/^\/pay\/\d+$/.test(pathname) ? 'pay.html' : pathname.slice(1));
