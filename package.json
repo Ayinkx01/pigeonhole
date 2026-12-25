@@ -1,0 +1,30 @@
+{
+  "name": "pigeonhole",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One Stellar contract, a deposit address for every invoice.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/setup.ts && node src/server.ts",
+    "setup": "node src/setup.ts",
+    "owner": "node src/owner.ts",
+    "test": "node --test test/unit.test.ts",
+    "test:contract": "cargo test --manifest-path contract/Cargo.toml",
+    "test:e2e": "node test/e2e.ts",
+    "typecheck": "tsc",
+    "build:contract": "node scripts/build-contract.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/qrcode": "1.5.6",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "qrcode": "1.5.4"
+  }
+}

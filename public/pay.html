@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay invoice · Pigeonhole</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">Pigeonhole</a></header>
+<main class="narrow">
+  <h1 id="title">Loading…</h1>
+  <p id="status" class="status-line" role="status"></p>
+  <section class="panel pay">
+    <img id="qr" alt="QR code of the deposit address" width="190" height="190">
+    <div>
+      <h2>Send to this address</h2>
+      <p class="address" id="address"></p>
+      <button id="copy" type="button">Copy address</button>
+      <p class="hint">This address belongs to this invoice only, so no memo is needed.</p>
+    </div>
+  </section>
+  <form id="demo" class="panel">
+    <h2>Pay as the demo customer</h2>
+    <p class="hint">Uses a separate testnet account that this app created for you.</p>
+    <label>Amount <input name="amount" required inputmode="decimal" autocomplete="off"></label>
+    <div class="actions">
+      <button value="address">Send to the address</button>
+      <button value="contract" class="quiet">Pay through the contract</button>
+      <button value="no-id" class="quiet">Forget the ID</button>
+    </div>
+    <p class="hint">"Pay through the contract" is for wallets that cannot send to W addresses yet.</p>
+  </form>
+  <section>
+    <h2>Payments</h2>
+    <ul id="transfers" class="rows"></ul>
+    <p id="no-transfers" class="empty">None yet.</p>
+  </section>
+  <button id="cancel" type="button" class="quiet" hidden>Cancel invoice</button>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/pay.js"></script>
+</body>
+</html>

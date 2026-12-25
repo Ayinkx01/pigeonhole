@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pigeonhole</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <strong class="brand">Pigeonhole</strong>
+  <span id="live" class="live">Connecting…</span>
+</header>
+<main>
+  <section class="top">
+    <div>
+      <h1>Every invoice gets its own address.</h1>
+      <p class="lead">All of them pay into one contract. No memos to forget, no wallets to sweep.</p>
+      <dl class="totals">
+        <div><dt>Credited to invoices</dt><dd id="credited">–</dd></div>
+        <div><dt>Not matched yet</dt><dd id="unallocated">–</dd></div>
+      </dl>
+    </div>
+    <form id="create" class="panel">
+      <h2>New invoice</h2>
+      <label>Reference <input name="reference" required maxlength="64" placeholder="INV-1042" autocomplete="off"></label>
+      <p class="hint">Stored publicly on the ledger. Leave out names and emails.</p>
+      <label>Amount (<span id="symbol">XLM</span>) <input name="amount" required inputmode="decimal" placeholder="25" autocomplete="off"></label>
+      <button>Create invoice</button>
+    </form>
+  </section>
+
+  <section id="unmatched-section" hidden>
+    <h2>Needs a decision</h2>
+    <p>This money arrived without a usable invoice ID. Assign it to an invoice or send it back.</p>
+    <ul id="unmatched" class="rows"></ul>
+  </section>
+
+  <section>
+    <h2>Invoices</h2>
+    <div id="wall" class="wall"></div>
+    <p id="empty" class="empty" hidden>No invoices yet. Create one above to get its deposit address.</p>
+  </section>
+
+  <section>
+    <h2>Payments</h2>
+    <ul id="transfers" class="rows"></ul>
+    <p id="no-transfers" class="empty">Payments show up here a few seconds after they reach the network.</p>
+  </section>
+  <p class="foot">Contract <a id="contract" target="_blank" rel="noopener"></a> on Stellar testnet</p>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
