@@ -32,6 +32,8 @@ const presentInvoice = (invoice: Invoice) => ({
   amount: formatAmount(invoice.amount),
   /** After refunds. */
   paid: formatAmount(netPaid(invoice)),
+  /** What is still owed; zero once the invoice is covered. */
+  remaining: formatAmount(netPaid(invoice) >= invoice.amount ? 0n : invoice.amount - netPaid(invoice)),
   refunded: formatAmount(invoice.refunded),
   status: invoiceStatus(invoice),
   depositAddress: depositAddress(deployment.contractId, invoice.id),
@@ -155,7 +157,7 @@ const routes: [method: string, path: RegExp, handler: Handler][] = [
   }],
 ];
 
-const PAGES: Record<string, string> = { '/': 'index.html' };
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html' };
 const ASSETS = new Set(['app.js', 'pay.js', 'shared.js', 'style.css', 'wallet.js']);
 /** The wallet's own library, served from the installed package. */
 const WALLET_LIBRARY = join(ROOT, 'node_modules', '@stellar', 'freighter-api', 'build', 'index.min.js');
@@ -211,8 +213,9 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     send(TYPES['.js']!, await readFile(WALLET_LIBRARY));
     return;
   }
-  const file = PAGES[pathname] ?? (/^\/pay\/\d+$/.test(pathname) ? 'pay.html' : pathname.slice(1));
-  if (!file.endsWith('.html') && !ASSETS.has(file)) throw new HttpError(404, 'Not found.');
+  const asset = pathname.slice(1);
+  const file = PAGES[pathname] ?? (/^\/pay\/\d+$/.test(pathname) ? 'pay.html' : ASSETS.has(asset) ? asset : undefined);
+  if (!file) throw new HttpError(404, 'Not found.');
   send(TYPES[extname(file)]!, await readFile(join(ROOT, 'public', file)));
 }
 

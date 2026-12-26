@@ -2,6 +2,7 @@ import { $, STATUS, api, busy, el, poll, refundNote, short, toast, txLink } from
 import { connect, hasWallet, payWithWallet } from './wallet.js';
 
 const id = location.pathname.split('/').pop();
+const PAYABLE = new Set(['open', 'partial']);
 let drawnOnce = false;
 let account = null;
 
@@ -25,14 +26,20 @@ async function refresh() {
   $('#status').textContent = describe(invoice);
   $('#status').className = `status-line ${invoice.status}`;
   $('#cancel').hidden = invoice.status !== 'open';
+  const payable = PAYABLE.has(invoice.status);
+  $('#address-panel').hidden = !payable;
+  $('#wallet').hidden = !payable;
+  $('#demo').hidden = !payable;
   $('#transfers').replaceChildren(...invoice.transfers.map((t) => row(t, invoice.symbol)));
   $('#no-transfers').hidden = invoice.transfers.length > 0;
   if (drawnOnce) return;
   drawnOnce = true;
   $('#address').textContent = invoice.depositAddress;
   $('#qr').src = `/qr/${id}.svg`;
-  $('#demo').elements.amount.value = invoice.amount;
-  $('#wallet').elements.amount.value = invoice.amount;
+  // On a partly paid invoice, suggest only what is still owed.
+  const amount = invoice.remaining === '0' ? invoice.amount : invoice.remaining;
+  $('#demo').elements.amount.value = amount;
+  $('#wallet').elements.amount.value = amount;
 }
 
 $('#copy').onclick = async () => {

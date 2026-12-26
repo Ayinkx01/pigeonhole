@@ -44,8 +44,8 @@ export class Watcher {
     const loop = async () => {
       if (this.#stopped) return;
       try {
-        await this.tick();
         this.lastError = null;
+        await this.tick();
       } catch (error) {
         this.lastError = explain(error).message;
         console.error('watcher:', this.lastError);
@@ -65,7 +65,13 @@ export class Watcher {
     // page after its transfer.
     while (await this.#readPage());
     for (const transfer of this.ledger.readyToSettle()) {
-      await this.settle(transfer, transfer.depositId!);
+      try {
+        await this.settle(transfer, transfer.depositId!);
+      } catch (error) {
+        // One refused transfer must not hold back the ones after it.
+        this.lastError = explain(error).message;
+        console.error('watcher:', this.lastError);
+      }
     }
   }
 
